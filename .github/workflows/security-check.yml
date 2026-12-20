@@ -1,0 +1,29 @@
+name: security-check
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  security:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Check that no .env file is in the repo
+        run: |
+          found=$(git ls-files | grep -E '(^|/)\.env$' || true)
+          if [ -n "$found" ]; then
+            echo "FAIL: a .env file is committed:"
+            echo "$found"
+            exit 1
+          fi
+          echo "OK: no .env file in the repo"
+      - name: Check for secrets written in files
+        run: |
+          if grep -RInE '(^|[^A-Za-z0-9])sk-[A-Za-z0-9]|API_KEY *=' \
+            --exclude-dir=.git --exclude-dir=.github \
+            --exclude=.env --exclude=.env.example .; then
+            echo "FAIL: a possible secret was found in the files above"
+            exit 1
+          fi
+          echo "OK: no secrets found in the files"
